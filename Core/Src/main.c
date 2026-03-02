@@ -25,6 +25,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "MPU6050.h"
+#include "my_uart.h"
 #include "stdio.h"
 /* USER CODE END Includes */
 
@@ -35,7 +36,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define DT_s 0.2f
+#define DT_DELAY_ms (uint32_t)(DT_s * 1000 + 0.5f)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -46,6 +48,22 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+float gx_off = 0.0f;
+float gy_off = 0.0f;
+float gz_off = 0.0f;
+
+float ax = 0.0f;
+float ay = 0.0f;
+float az = 0.0f;
+
+float gx = 0.0f;
+float gy = 0.0f;
+float gz = 0.0f;
+
+float robot_angle = 0.0f;
+
+uint32_t curr_time = 0;
+uint32_t prev_time = 0;
 
 /* USER CODE END PV */
 
@@ -57,7 +75,35 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void step1(void){
+  mpu_init(&hi2c1);
+  if(mpu_who_am_i()){
+    printf("Success: MPU6050 found\n");
+  }else{
+    printf("Failed: MPU6050 not found\n");
+  }
+}
 
+void step2(void){
+  printf("counting gyro offsets... \n");
+  mpu_count_gyro_offset();
+  mpu_get_gyro_offset(&gx_off, &gy_off, &gz_off);
+  printf("gyro x offset = %.2f\n", gx_off);
+  printf("gyro y offset = %.2f\n", gy_off);
+  printf("gyro z offset = %.2f\n", gz_off);
+}
+
+void step3(void){
+  mpu_get_accel(&ax, &ay, &az);
+  mpu_get_gyro(&gx, &gy, &gz);
+  printf("ax = %.2f\tay = %.2f\taz = %.2f\n", ax, ay, az);
+  printf("gx = %.2f\tgy = %.2f\tgz = %.2f\n", gx, gy, gz);
+}
+
+void step4(void){
+  robot_angle = mpu_count_angle(ax, az, gy, DT_s);
+  printf("angle = %.2f degs\n", robot_angle);
+}
 /* USER CODE END 0 */
 
 /**
@@ -69,6 +115,7 @@ int main(void)
 
   /* USER CODE BEGIN 1 */
 
+  
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -92,12 +139,9 @@ int main(void)
   MX_I2C1_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  mpu_init(&hi2c1);
-  if(mpu_who_am_i()){
-    printf("Success: MPU6050 found\n");
-  }else{
-    printf("Failed: MPU6050 not found\n");
-  }
+  step1();
+  step2();
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -105,7 +149,12 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-
+    curr_time = HAL_GetTick();
+    if(curr_time - prev_time > DT_DELAY_ms){
+      prev_time = curr_time;
+      step3();
+      step4();
+    }
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
