@@ -16,4 +16,11 @@ void mpu_init(I2C_HandleTypeDef *hi2c);
 void mpu_get_accel(float *accel_x_ptr, float *accel_y_ptr, float *accel_z_ptr);
 void mpu_get_gyro(float *gyro_x_ptr, float *gyro_y_ptr, float *gyro_z_ptr);
 
+void mpu_count_gyro_offset(void);
+
+void mpu_get_gyro_offset(float *gx_ptr, float *gy_ptr, float *gz_ptr);
+
+float mpu_count_angle(float ax, float az, float gy, float dt_s);
+
+
 #endif /* INC_MPU6050_H_ */

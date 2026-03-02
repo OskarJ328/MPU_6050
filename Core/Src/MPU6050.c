@@ -7,13 +7,19 @@
 
 #include "MPU6050.h"
 #include "MPU6050_regs.h"
-
+#include "math.h"
 
 
 
 static I2C_HandleTypeDef *my_i2c = NULL;
 static float accel_divider = 16384.0f;
 static float gyro_divider = 131.0f;
+
+static float gyro_x_offset = 0.0f;
+static float gyro_y_offset = 0.0f;
+static float gyro_z_offset = 0.0f;
+
+static float filtered_angle_deg = 0.0f;
 
 static void mpu_read_reg(uint8_t reg_addr, uint8_t* result_ptr, uint8_t result_size){
     HAL_I2C_Mem_Read(my_i2c, MPU6050_ADDR, reg_addr, 1, result_ptr, result_size, HAL_MAX_DELAY);
@@ -107,7 +113,47 @@ void mpu_get_gyro(float *gyro_x_ptr, float *gyro_y_ptr, float *gyro_z_ptr){
     int16_t gyro_z_raw = 0;
     mpu_read_gyro_raw(&gyro_x_raw, &gyro_y_raw, &gyro_z_raw);
 
-    *gyro_x_ptr = gyro_x_raw / gyro_divider;
-    *gyro_y_ptr = gyro_y_raw / gyro_divider;
-    *gyro_z_ptr = gyro_z_raw / gyro_divider;
+    *gyro_x_ptr = gyro_x_raw / gyro_divider - gyro_x_offset;
+    *gyro_y_ptr = gyro_y_raw / gyro_divider - gyro_y_offset;
+    *gyro_z_ptr = gyro_z_raw / gyro_divider - gyro_z_offset;
 }
+
+
+void mpu_count_gyro_offset(void){
+    gyro_x_offset = 0;
+    gyro_y_offset = 0;
+    gyro_z_offset = 0;
+
+    float gx, gy, gz;
+    float sum_x = 0.0f;
+    float sum_y = 0.0f;
+    float sum_z = 0.0f;
+    uint16_t num_samples = 500;
+
+    for(uint16_t i = 0; i<num_samples; i++){
+        mpu_get_gyro(&gx, &gy, &gz);
+        sum_x += gx;
+        sum_y += gy;
+        sum_z += gz;
+        HAL_Delay(5);
+    }
+    gyro_x_offset = sum_x / num_samples;
+    gyro_y_offset = sum_y / num_samples;
+    gyro_z_offset = sum_z / num_samples;
+}
+
+void mpu_get_gyro_offset(float *gx_ptr, float *gy_ptr, float *gz_ptr){
+    *gx_ptr = gyro_x_offset;
+    *gy_ptr = gyro_y_offset;
+    *gz_ptr = gyro_z_offset;
+}
+
+float mpu_count_angle(float ax, float az, float gy, float dt_s){
+
+    float accel_angle_deg = atan2(ax, az) * (180.0f / 3.141592f);
+
+    filtered_angle_deg = 0.98f * (filtered_angle_deg + (gy * dt_s)) + 0.02f * accel_angle_deg;
+
+    return filtered_angle_deg;
+}
+
