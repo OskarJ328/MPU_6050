@@ -75,10 +75,10 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-void step1(void){
-  mpu_init(&hi2c1);
+void step1(void){ 
   if(mpu_who_am_i()){
     printf("Success: MPU6050 found\n");
+    mpu_init(&hi2c1);
   }else{
     printf("Failed: MPU6050 not found\n");
   }
